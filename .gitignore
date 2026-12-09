@@ -1,0 +1,21 @@
+# Never commit these
+data_raw/
+notes/
+.venv/
+__pycache__/
+*.pyc
+.env
+.streamlit/secrets.toml
+.ipynb_checkpoints/
+output/
+
+# Local tooling and course files that are not part of the website
+.claude/
+FDA1_*.md
+check.txt
+test_setup.ipynb
+# Streamlit Cloud reads uv.lock before requirements.txt; keep the local uv
+# environment files out so the site installs only what requirements.txt lists.
+uv.lock
+pyproject.toml
+.python-version
