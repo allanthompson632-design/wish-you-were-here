@@ -13,12 +13,22 @@ SHAPES = ROOT / "data_clean" / "counties_20m.geojson"
 
 
 @st.cache_data
-def load_table() -> pd.DataFrame:
+def _read_table(modified: float) -> pd.DataFrame:
     t = pd.read_csv(TABLE, dtype={"fips": str})
     t["place"] = t.NAME + ", " + t.USPS
     return t
 
 
+def load_table() -> pd.DataFrame:
+    """The county table, cached until the file on disk changes."""
+    return _read_table(TABLE.stat().st_mtime)
+
+
 @st.cache_data
-def load_shapes() -> dict:
+def _read_shapes(modified: float) -> dict:
     return json.loads(SHAPES.read_text())
+
+
+def load_shapes() -> dict:
+    """The county outlines, cached until the file on disk changes."""
+    return _read_shapes(SHAPES.stat().st_mtime)

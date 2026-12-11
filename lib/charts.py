@@ -10,12 +10,13 @@ from lib.theme import CREAM, HEAD_FONT, NAVY, ORANGE, PAPER
 FIT_SCALE = [[0.0, "#F6E3B4"], [0.35, "#E8B04B"], [0.65, "#C8553D"], [1.0, "#5E1F2B"]]
 
 
-def weights_chart(weights: dict) -> go.Figure:
-    labels = [BY_KEY[k]["label"] for k in KEYS]
-    values = [weights[k] for k in KEYS]
+def weights_chart(weights: dict, keys: list | None = None) -> go.Figure:
+    keys = keys or KEYS
+    labels = [BY_KEY[k]["label"] for k in keys]
+    values = [weights[k] for k in keys]
     fig = go.Figure(go.Bar(
         x=values, y=labels, orientation="h",
-        marker=dict(color=[BY_KEY[k]["color"] for k in KEYS], cornerradius=4),
+        marker=dict(color=[BY_KEY[k]["color"] for k in keys], cornerradius=4),
         text=[f"{v:.0f}%" for v in values], textposition="outside", cliponaxis=False,
         hovertemplate="%{y}: %{x:.1f}% of the fit score<extra></extra>",
     ))
@@ -23,7 +24,7 @@ def weights_chart(weights: dict) -> go.Figure:
         title="Weight of each factor in your fit score (%)",
         xaxis=dict(title="Weight (% of fit score)", range=[0, max(values) * 1.2 + 5], ticksuffix="%"),
         yaxis=dict(autorange="reversed", title=None),
-        height=260, margin=dict(l=10, r=30, t=50, b=40), showlegend=False, bargap=0.35,
+        height=140 + 34 * len(keys), margin=dict(l=10, r=30, t=50, b=40), showlegend=False, bargap=0.35,
     )
     return fig
 

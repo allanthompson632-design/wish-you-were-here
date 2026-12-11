@@ -9,19 +9,23 @@ from lib.factors import BY_KEY, KEYS, fmt
 from lib.weights import EQUAL_WEIGHTS
 from lib.scoring import rank_counties
 from lib.theme import poster
+from lib.weather import DEFAULT_RANGE, with_weather
 
-table = load_table()
+temp_range = st.session_state.get("trip", {}).get("temp_range", DEFAULT_RANGE)
+table = with_weather(load_table(), temp_range)
 poster("Two tickets · One decision", "COMPARE TWO STOPS",
        "Pick any two ranked counties and see every factor side by side.")
 
 weights = st.session_state.get("weights")
 if weights is None:
     weights = EQUAL_WEIGHTS
-    st.info("Your sliders are not set yet (or are all at 0), so every factor counts equally here (25% each). "
-            "Set them on *Plan your trip* to use your own weights.")
+    st.info(f"You have not taken the quiz yet (or every dial is at 0), so all {len(KEYS)} factors count "
+            f"equally here ({100 / len(KEYS):.1f}% each) and comfortable weather means {temp_range[0]}–"
+            f"{temp_range[1]}°F. Take the quiz on *Plan your trip* to use your own weights.")
 else:
     st.caption("Using your slider weights: " + ", ".join(
-        f"{BY_KEY[k]['label']} {weights[k]:.0f}%" for k in KEYS))
+        f"{BY_KEY[k]['label']} {weights[k]:.0f}%" for k in KEYS if weights[k] > 0)
+        + (f"; comfortable weather means {temp_range[0]}–{temp_range[1]}°F" if weights["weather"] > 0 else ""))
 
 ranked = rank_counties(table, weights)
 places = ranked.place.tolist()
@@ -40,6 +44,8 @@ b = ranked[ranked.place == b_name].iloc[0]
 def better(k):
     f = BY_KEY[k]
     va, vb = a[f["column"]], b[f["column"]]
+    if pd.isna(va) or pd.isna(vb):
+        return "–"
     if va == vb:
         return "Tie"
     a_wins = (va > vb) == f["higher_is_better"]
@@ -50,28 +56,29 @@ rows = [{
     "Factor": "Fit score (0–100)",
     a.place: f"{a.fit_score:.1f} (rank #{int(a['rank'])})",
     b.place: f"{b.fit_score:.1f} (rank #{int(b['rank'])})",
-    "Better fit": a.place if a.fit_score > b.fit_score else b.place,
+    "Better": "Tie" if a.fit_score == b.fit_score else (a.place if a.fit_score > b.fit_score else b.place),
 }]
 for k in KEYS:
     f = BY_KEY[k]
     rows.append({
-        "Factor": f"{f['label']} ({f['unit']})",
+        "Factor": f"{f['label']} ({f['unit']})" + ("" if weights[k] > 0 else " · not weighted"),
         a.place: fmt(k, a[f["column"]]),
         b.place: fmt(k, b[f["column"]]),
-        "Better fit": better(k),
+        "Better": better(k),
     })
 rows.append({
     "Factor": "Residents (2024)",
-    a.place: f"{a.POPESTIMATE2024:,.0f}", b.place: f"{b.POPESTIMATE2024:,.0f}", "Better fit": "–",
+    a.place: f"{a.POPESTIMATE2024:,.0f}", b.place: f"{b.POPESTIMATE2024:,.0f}", "Better": "–",
 })
 st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
 
 st.plotly_chart(compare_scores_chart(a, b, weights), width="stretch")
 
 st.markdown("### The raw numbers, against the median US county")
-cols = st.columns(len(KEYS))
-for col, k in zip(cols, KEYS):
-    with col:
+cols = st.columns(3)
+for i, k in enumerate(KEYS):
+    with cols[i % 3]:
         st.plotly_chart(compare_values_chart(a, b, k, table), width="stretch")
 st.caption("Median US county: the median over every county with a value for that factor "
-           f"(rent: {table.rent_2026_09.notna().sum():,} counties; others: about 3,100).")
+           f"(rent: {table.rent_2026_09.notna().sum():,} counties; the others: 3,097 to 3,210). "
+           "A dash means the county has no value for that factor.")

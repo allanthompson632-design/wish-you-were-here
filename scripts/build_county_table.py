@@ -11,7 +11,9 @@ Joins, in the order of the Week 10 lab, then the capstone factors:
   4. FEMA disaster declarations, aggregated to one row per county
   5. Census CBSA delineation list, July 2023
   6. State population (many-to-one)
-  7. County Health Rankings 2025: access to exercise opportunities  (new source)
+  7. County Health Rankings 2025: access to exercise opportunities and
+     some college  (new source)
+  8. NOAA nClimDiv county monthly average temperature, 2015-2024  (new source)
 
 Run from the project folder:  python scripts/build_county_table.py
 """
@@ -126,13 +128,47 @@ benton(table, ["county_share_of_state"])
 chr_ = pd.read_csv(RAW / "chr_analytic_data2025_v2.csv", skiprows=[0], dtype={"fipscode": str}, low_memory=False)
 chr_ = chr_[~chr_.fipscode.str.endswith("000")].rename(columns={"fipscode": "fips"}).copy()
 chr_["exercise_access_pct"] = pd.to_numeric(chr_.v132_rawvalue, errors="coerce") * 100
-chr_ = chr_[["fips", "exercise_access_pct"]]
+# Some college: share of adults aged 25-44 with some education after high school.
+chr_["some_college_pct"] = pd.to_numeric(chr_.v069_rawvalue, errors="coerce") * 100
+chr_ = chr_[["fips", "exercise_access_pct", "some_college_pct"]]
 unmatched = report_join("County Health Rankings", table, chr_)
 if len(unmatched):
     print("  CHR rows without a county:", ", ".join(unmatched.fips))
 table = table.merge(chr_, on="fips", how="left")
 print(f"  counties with exercise access: {table.exercise_access_pct.notna().sum():,}")
-benton(table, ["exercise_access_pct"])
+print(f"  counties with some college: {table.some_college_pct.notna().sum():,}")
+benton(table, ["exercise_access_pct", "some_college_pct"])
+
+# --- 8. NOAA county temperatures (new source) -----------------------------
+# NOAA numbers the states alphabetically (its own order, Arkansas = 03), not
+# with Census FIPS codes (Arkansas = 05). Translate before building the key.
+NOAA_TO_FIPS = {
+    "01": "01", "02": "04", "03": "05", "04": "06", "05": "08", "06": "09", "07": "10", "08": "12",
+    "09": "13", "10": "16", "11": "17", "12": "18", "13": "19", "14": "20", "15": "21", "16": "22",
+    "17": "23", "18": "24", "19": "25", "20": "26", "21": "27", "22": "28", "23": "29", "24": "30",
+    "25": "31", "26": "32", "27": "33", "28": "34", "29": "35", "30": "36", "31": "37", "32": "38",
+    "33": "39", "34": "40", "35": "41", "36": "42", "37": "44", "38": "45", "39": "46", "40": "47",
+    "41": "48", "42": "49", "43": "50", "44": "51", "45": "53", "46": "54", "47": "55", "48": "56",
+    "49": "15", "50": "02",
+}
+MONTHS = [f"tavg_{m:02d}" for m in range(1, 13)]
+noaa_file = next(RAW.glob("climdiv-tmpccy-*.txt"))
+noaa = pd.read_fwf(noaa_file, widths=[2, 3, 2, 4] + [7] * 12,
+                   names=["noaa_state", "county", "element", "year"] + MONTHS,
+                   dtype={"noaa_state": str, "county": str, "element": str})
+noaa = noaa[noaa.year.between(2015, 2024)]
+assert (noaa[MONTHS] > -99).all().all(), "missing values inside 2015-2024"
+noaa["fips"] = noaa.noaa_state.map(NOAA_TO_FIPS) + noaa.county
+assert noaa.fips.notna().all()
+normals = noaa.groupby("fips")[MONTHS].mean().round(1).reset_index()
+print(f"\n  NOAA: {noaa_file.name}, {noaa.fips.nunique():,} counties x {noaa.year.nunique()} years (2015-2024)")
+unmatched = report_join("NOAA temperature", table, normals)
+if len(unmatched):
+    print("  NOAA rows without a county:", ", ".join(unmatched.fips))
+table = table.merge(normals, on="fips", how="left")
+print("  spine counties without temperature, by state:",
+      table.loc[table.tavg_01.isna(), "USPS"].value_counts().to_dict())
+benton(table, ["tavg_01", "tavg_07"])
 
 # --- save -----------------------------------------------------------------
 assert len(table) == 3222 and table.fips.is_unique
