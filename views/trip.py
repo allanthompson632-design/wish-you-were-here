@@ -1,68 +1,72 @@
-"""Page 1: the quiz, then the ranking, the map, and the charts."""
+"""Page 1: the sliders, then the ranking, the map, and the charts."""
 
 import streamlit as st
 
 from lib.charts import contributions_chart, fit_map, weights_chart
 from lib.data import load_shapes, load_table
 from lib.factors import BY_KEY, KEYS, fmt
-from lib.quiz import QUESTIONS, points_from_answers, weights_from_answers
 from lib.scoring import rank_counties
 from lib.theme import poster
+from lib.weights import SLIDER_DEFAULT, SLIDER_MAX, SLIDER_MIN, SLIDER_PROMPTS, weights_from_sliders
 
 table = load_table()
 
 poster("Est. for the class of 2027 · Over 1,300 destinations",
        "WISH YOU WERE HERE",
-       "Where should a finance graduate live? Answer seven questions and we will plan your route.")
+       "Where should a finance graduate live? Set the dials and we will plan your route.")
 
 
-# ---------------------------------------------------------------- the quiz
-if "answers" not in st.session_state:
-    st.markdown("## Your boarding pass")
-    st.write("Pick the answer that sounds most like you. Each answer adds points to one or two "
-             "factors (rent, job outlook, population growth, fitness access), and your points become "
-             "the weights that rank every county.")
-    with st.form("quiz"):
-        choices = []
-        for i, q in enumerate(QUESTIONS):
-            st.markdown(f'<div class="ticket"><div class="stop">{q["stop"]}</div>'
-                        f'<div class="prompt">{q["prompt"]}</div></div>', unsafe_allow_html=True)
-            labels = [label for label, _ in q["options"]]
-            pick = st.radio(q["prompt"], labels, index=None, key=f"q{i}", label_visibility="collapsed")
-            choices.append(None if pick is None else labels.index(pick))
-        submitted = st.form_submit_button("Stamp my passport ✈")
-    if submitted:
-        if any(c is None for c in choices):
-            st.error(f"Answer every stop first: {sum(c is None for c in choices)} still open.")
-        else:
-            st.session_state.answers = choices
-            st.session_state.weights = weights_from_answers(choices)
-            st.rerun()
-    st.stop()
+# ---------------------------------------------------------------- the sliders
+# Widget state is dropped when the visitor opens another page, so the values
+# are also kept under "saved_sliders" and restored when they come back.
+saved = st.session_state.setdefault("saved_sliders", {k: SLIDER_DEFAULT for k in KEYS})
+for k in KEYS:
+    if f"slider_{k}" not in st.session_state:
+        st.session_state[f"slider_{k}"] = saved[k]
 
 
-# ---------------------------------------------------------------- the results
-answers = st.session_state.answers
-weights = st.session_state.weights
-points = points_from_answers(answers)
-ranked = rank_counties(table, weights)
+def reset_sliders():
+    for k in KEYS:
+        st.session_state[f"slider_{k}"] = SLIDER_DEFAULT
+
 
 st.markdown("## Your travel priorities")
-c1, c2 = st.columns([3, 2])
+st.write(f"Slide each dial from **{SLIDER_MIN}** (does not matter to me) to **{SLIDER_MAX}** (matters most). "
+         "Each factor's weight is its share of the total of the four dials, and the weights rank every county. "
+         "The ranking below updates as you slide.")
+
+c1, c2 = st.columns([3, 2], gap="large")
 with c1:
-    st.plotly_chart(weights_chart(weights), width="stretch")
+    grid = st.columns(2)
+    for i, k in enumerate(KEYS):
+        f = BY_KEY[k]
+        with grid[i % 2]:
+            st.markdown(f'<div class="ticket" style="border-color:{f["color"]};">'
+                        f'<div class="stop" style="color:{f["color"]};">{f["label"]}</div>'
+                        f'<div class="prompt">{SLIDER_PROMPTS[k]}</div></div>', unsafe_allow_html=True)
+            st.slider(f"{f['label']} importance (0 = does not matter, 10 = matters most)",
+                      SLIDER_MIN, SLIDER_MAX, step=1, key=f"slider_{k}", label_visibility="collapsed")
+            saved[k] = st.session_state[f"slider_{k}"]
+    st.button("Reset all dials to 5", on_click=reset_sliders)
+
+weights = weights_from_sliders(saved)
+if weights is None:
+    st.session_state.pop("weights", None)
+    with c2:
+        st.warning("Every dial is at 0. Turn at least one up to rank the counties.")
+    st.stop()
+st.session_state.weights = weights
+ranked = rank_counties(table, weights)
+
 with c2:
-    total = sum(points.values())
-    st.write(f"Your seven answers handed out **{total} points**. Each factor's weight is its share of them:")
+    st.plotly_chart(weights_chart(weights), width="stretch")
+    total = sum(saved.values())
+    st.write(f"Your dials add up to **{total}**. Each factor's weight is its dial divided by {total}:")
     for k in KEYS:
-        st.markdown(f"- **{BY_KEY[k]['label']}**: {points[k]} of {total} points = **{weights[k]:.1f}%**")
-    if st.button("Retake the quiz"):
-        for k in ["answers", "weights", "picked"] + [f"q{i}" for i in range(len(QUESTIONS))]:
-            st.session_state.pop(k, None)
-        st.rerun()
+        st.markdown(f"- **{BY_KEY[k]['label']}**: {saved[k]} ÷ {total} = **{weights[k]:.1f}%**")
 
 skipped = [BY_KEY[k]["label"] for k in KEYS if weights[k] == 0]
-note = (f" {', '.join(skipped)} got no points, so it does not count and counties without it can still be ranked."
+note = (f" {', '.join(skipped)} is set to 0, so it does not count and counties without it can still be ranked."
         if skipped else "")
 st.caption(f"{len(ranked):,} of {len(table):,} counties have data for every factor you weighted, so they are "
            f"ranked.{note} See *How this works* for the details.")

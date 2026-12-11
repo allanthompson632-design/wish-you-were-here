@@ -5,12 +5,12 @@ import streamlit as st
 
 from lib.data import load_table
 from lib.factors import BY_KEY, FACTORS, KEYS
-from lib.quiz import EQUAL_WEIGHTS, QUESTIONS
+from lib.weights import EQUAL_WEIGHTS, SLIDER_DEFAULT, SLIDER_MAX, SLIDER_MIN
 from lib.scoring import rank_counties
 from lib.theme import poster
 
 table = load_table()
-poster("The fine print", "HOW THIS WORKS", "The data, the quiz, the math, and the caveats.")
+poster("The fine print", "HOW THIS WORKS", "The data, the sliders, the math, and the caveats.")
 
 n_all = len(table)
 n_rent = table.rent_2026_09.notna().sum()
@@ -49,25 +49,30 @@ st.write(
 )
 
 # ------------------------------------------------------------------ weights
-st.markdown("## 2. From your answers to the weights")
+st.markdown("## 2. From your sliders to the weights")
 st.write(
-    f"The quiz has {len(QUESTIONS)} questions. Each answer adds points to one or two factors: 3 points "
-    "on the first six questions and 4 on the deal-breaker. A factor's **weight** is its share of all the "
-    "points you handed out, so the four weights always add to 100%. The *Plan your trip* page shows "
-    "your points and weights. Every answer and its points:"
+    f"The *Plan your trip* page has one slider per factor, from {SLIDER_MIN} (does not matter) to "
+    f"{SLIDER_MAX} (matters most), each starting at {SLIDER_DEFAULT}. A factor's **weight** is its slider "
+    "value divided by the sum of all four slider values, times 100, so the four weights always add to "
+    "100%. A factor set to 0 gets a weight of 0 and does not count. If every slider is at 0, nothing is "
+    "ranked until one is turned up. The page shows each slider value, the total, and the resulting weight."
 )
-st.dataframe(pd.DataFrame([{
-    "Question": q["stop"],
-    "Answer": label,
-    **{BY_KEY[k]["label"]: pts.get(k, 0) for k in KEYS},
-} for q in QUESTIONS for label, pts in q["options"]]), hide_index=True, width="stretch", height=420)
+saved = st.session_state.get("saved_sliders", {k: SLIDER_DEFAULT for k in KEYS})
+total = sum(saved.values())
+if total > 0:
+    st.write("With your current sliders:")
+    st.dataframe(pd.DataFrame([{
+        "Factor": BY_KEY[k]["label"],
+        "Slider (0–10)": saved[k],
+        "Weight (%)": round(saved[k] / total * 100, 1),
+    } for k in KEYS]), hide_index=True)
 
 # ------------------------------------------------------------------ score
 st.markdown("## 3. The fit score")
 st.markdown(
     """
 1. **Which counties are ranked.** A county is ranked if it has a value for every factor that got a
-   weight above 0. A factor with 0 points is left out, along with its blanks.
+   weight above 0. A factor set to 0 is left out, along with its blanks.
 2. **Percentile score per factor.** Among the ranked counties, each factor is turned into a score from
    0 to 100: the best county scores 100 and the worst 0, following the factor's direction (the
    lowest rent is best; the highest job growth, population growth, and fitness access are best).
@@ -80,7 +85,7 @@ st.markdown(
 weights = st.session_state.get("weights", EQUAL_WEIGHTS)
 ranked = rank_counties(table, weights)
 top = ranked.iloc[0]
-label = "your quiz weights" if "weights" in st.session_state else "equal weights (25% each)"
+label = "your slider weights" if "weights" in st.session_state else "equal weights (25% each)"
 parts = " + ".join(f"{weights[k] / 100:.3f} × {top[f'score_{k}']:.1f}" for k in KEYS if weights[k] > 0)
 st.write(f"**A worked example** with {label}: the top county, {top.place}, scores")
 st.code(f"{parts} = {top.fit_score:.1f}", language=None)
@@ -95,8 +100,8 @@ st.markdown(
   counties can be ranked; with all four factors weighted, {n_full:,} counties are ranked. The
   counties left out are mostly small: the website cannot recommend a place it has no rent for.
 - **Puerto Rico** (78 municipios) has no Census population estimate in this file, no Zillow rent,
-  and no County Health Rankings value, so it is ranked only when job outlook is the sole factor
-  with points.
+  and no County Health Rankings value, so it is ranked only when job outlook is the only factor
+  above 0.
 - **Connecticut** replaced its 8 counties with 9 planning regions in 2022. The Census Bureau and
   County Health Rankings use the regions; Zillow and the USDA employment counts still use the old
   counties, which do not match. Connecticut therefore has no rent or job outlook value and is not

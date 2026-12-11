@@ -6,7 +6,7 @@ import streamlit as st
 from lib.charts import compare_scores_chart, compare_values_chart
 from lib.data import load_table
 from lib.factors import BY_KEY, KEYS, fmt
-from lib.quiz import EQUAL_WEIGHTS
+from lib.weights import EQUAL_WEIGHTS
 from lib.scoring import rank_counties
 from lib.theme import poster
 
@@ -17,10 +17,10 @@ poster("Two tickets · One decision", "COMPARE TWO STOPS",
 weights = st.session_state.get("weights")
 if weights is None:
     weights = EQUAL_WEIGHTS
-    st.info("You have not taken the quiz yet, so every factor counts equally here (25% each). "
-            "Take the quiz on *Plan your trip* to use your own weights.")
+    st.info("Your sliders are not set yet (or are all at 0), so every factor counts equally here (25% each). "
+            "Set them on *Plan your trip* to use your own weights.")
 else:
-    st.caption("Using your quiz weights: " + ", ".join(
+    st.caption("Using your slider weights: " + ", ".join(
         f"{BY_KEY[k]['label']} {weights[k]:.0f}%" for k in KEYS))
 
 ranked = rank_counties(table, weights)

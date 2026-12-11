@@ -77,13 +77,14 @@ h1, h2, h3, h4 {{
 }}
 @keyframes rise {{ from {{ transform: translateY(12px); opacity: 0; }} to {{ transform: none; opacity: 1; }} }}
 
-/* Quiz question cards, styled as tickets */
+/* Input cards, styled as tickets */
 .ticket {{
     background: {PAPER};
     border: 2px dashed {NAVY};
     border-radius: 10px;
     padding: 0.6rem 1rem 0.2rem 1rem;
     margin-top: 1.1rem;
+    margin-bottom: 1.4rem;
 }}
 .ticket .stop {{
     font-family: {HEAD_FONT}; color: {ORANGE}; font-size: 0.95rem; letter-spacing: 0.06em;

@@ -5,7 +5,7 @@
    the best county scores 100, the worst 0, ties share the average score.
    "Best" follows the factor's direction (lowest rent, highest job growth, ...).
 3. The fit score is the weighted average of the percentile scores, using the
-   weights from the quiz (which add to 100%).
+   weights from the visitor's sliders (which add to 100%).
 """
 
 import pandas as pd

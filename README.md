@@ -1,7 +1,7 @@
 # Wish You Were Here: where should a finance graduate live?
 
-A Streamlit website that ranks US counties for a new finance graduate. A seven-question
-travel quiz turns the visitor's answers into weights on four factors, and every county
+A Streamlit website that ranks US counties for a new finance graduate. A
+set of four sliders turns what the visitor cares about into weights on four factors, and every county
 gets a fit score from 0 to 100. Visitors can explore the results on a county map,
 read a ranking table, and compare any two counties side by side.
 
@@ -17,13 +17,13 @@ University of Arkansas.
 | Population growth | % change in residents | higher | US Census Bureau population estimates, Vintage 2024 | April 2020 to July 2024 |
 | Fitness access | % of residents near a park or recreation facility | higher | County Health Rankings & Roadmaps | 2025 release |
 
-The website's *How this works* page explains the quiz weights, the fit score, and the caveats.
+The website's *How this works* page explains the slider weights, the fit score, and the caveats.
 
 ## Files
 
 - `app.py`: the entry point (`streamlit run app.py`)
-- `views/`: the three pages (quiz and ranking, comparison, methodology)
-- `lib/`: factor definitions, quiz, scoring, charts, theme, data loading
+- `views/`: the three pages (sliders and ranking, comparison, methodology)
+- `lib/`: factor definitions, slider weights, scoring, charts, theme, data loading
 - `data_clean/county_table.csv`: one row per county (3,222), keyed by the 5-digit FIPS code as text
 - `data_clean/counties_20m.geojson`: county outlines for the map (Census cartographic boundaries, 2024)
 - `scripts/`: the scripts that rebuild both data files from the raw downloads (raw files are not in the repository)
