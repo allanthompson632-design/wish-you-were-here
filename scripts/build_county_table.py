@@ -151,7 +151,7 @@ benton(table, ["county_share_of_state"])
 
 # --- 7. County Health Rankings: exercise access (new source) --------------
 # Row 1 holds long names, row 2 the variable codes; read with the codes as headers.
-chr_ = pd.read_csv(RAW / "chr_analytic_data2025_v2.csv", skiprows=[0], dtype={"fipscode": str}, low_memory=False)
+chr_ = pd.read_csv(RAW / "chr_analytic_data2025_v3.csv", skiprows=[0], dtype={"fipscode": str}, low_memory=False)
 chr_ = chr_[~chr_.fipscode.str.endswith("000")].rename(columns={"fipscode": "fips"}).copy()
 chr_["exercise_access_pct"] = pd.to_numeric(chr_.v132_rawvalue, errors="coerce") * 100
 # Some college: share of adults aged 25-44 with some education after high school.

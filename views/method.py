@@ -161,6 +161,12 @@ st.markdown(
   state asked for federal help.
 - **Median income is not adjusted for prices.** A high income in a county with high rent buys less;
   weighting both income and rent lets the two balance.
+- **Job outlook uses the January 2025 USDA file.** The Bureau of Labor Statistics revises county
+  employment every year, so its current figures differ from this file: by about 1.5 percentage
+  points of growth for a typical county, and far more for a few tiny ones (Loving County, Texas).
+- **Safety uses the 2025 County Health Rankings data file.** CHR's website has since posted updated
+  injury death rates (marked "data updated 11/04/2025") that are not in any downloadable file, so a
+  county's rate on that website can differ from the one here (Benton County: 65 there, 62 here).
 - **Job outlook** in very small counties can swing widely (from −50% to +509%) because a few hundred
   workers make a large percentage. Percentile scores limit how much one extreme value can matter.
 - **Percentile scores are relative.** A score of 90 means better than about 90% of the ranked
@@ -172,5 +178,27 @@ st.markdown(
 - The website is a starting point for research, not financial advice.
 """
 )
+# ------------------------------------------------------------------ checks
+st.markdown("## 5. Checking the numbers against other sources")
+st.markdown(
+    """
+On 11 December 2026 the table was checked against independent copies of the same data, pulled from
+each agency (the script is `scripts/check_against_other_sources.py` in the GitHub repository):
+
+| Check | Compared with | Result |
+|---|---|---|
+| Median income | Census SAIPE 2022 file, every county | 3,143 of 3,143 identical |
+| Population and growth | Census population table, every county, matched by **name** rather than code | 3,144 of 3,144 identical |
+| Comfortable weather | NOAA Climate at a Glance, 25 counties × 12 months | all within 0.1°F (rounding); NOAA names the same county each time |
+| Disaster risk | FEMA's live declarations database, 25 counties | 25 of 25 identical |
+| Job outlook | the BLS employment database, 25 counties | matches the cited USDA file exactly; differs from today's revised BLS figures (see caveats) |
+| Every join by county code | the county name each source file gives for that code | Zillow 1,358, County Health Rankings 3,144, USDA 3,221: every one names the same county |
+
+The 25 sample counties mix very large and very small counties, Alaska and Hawaii, Virginia's
+independent cities, renamed counties (Oglala Lakota, South Dakota; Kusilvak, Alaska), and top-ranked
+destinations.
+"""
+)
+
 st.caption("Built for FINN 43203, Financial Data Analytics I, University of Arkansas. "
            "The data build scripts are in the GitHub repository (scripts/).")

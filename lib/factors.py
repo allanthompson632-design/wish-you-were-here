@@ -71,7 +71,7 @@ FACTORS = [
                 "recreational facility such as a gym, pool, or YMCA "
                 "(County Health Rankings measure 'Access to Exercise Opportunities').",
         "source": "County Health Rankings & Roadmaps, University of Wisconsin Population "
-                  "Health Institute (analytic data file, version 2)",
+                  "Health Institute (analytic data file, version 3)",
         "date": "2025 release",
     },
     {
@@ -87,7 +87,7 @@ FACTORS = [
                 "such as college courses, a two-year degree, or a four-year degree "
                 "(County Health Rankings measure 'Some College').",
         "source": "County Health Rankings & Roadmaps, University of Wisconsin Population "
-                  "Health Institute (analytic data file, version 2), from the Census Bureau's "
+                  "Health Institute (analytic data file, version 3), from the Census Bureau's "
                   "American Community Survey",
         "date": "2025 release",
     },
@@ -120,7 +120,7 @@ FACTORS = [
                 "'Injury Deaths'). Fewer is safer. CHR's 2025 file no longer includes a violent "
                 "crime rate, so this is the broadest county-level safety measure available.",
         "source": "County Health Rankings & Roadmaps, University of Wisconsin Population "
-                  "Health Institute (analytic data file, version 2), from CDC death records",
+                  "Health Institute (analytic data file, version 3), from CDC death records",
         "date": "2025 release",
     },
     {
