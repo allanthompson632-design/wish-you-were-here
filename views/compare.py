@@ -3,12 +3,13 @@
 import pandas as pd
 import streamlit as st
 
-from lib.charts import compare_scores_chart, compare_values_chart
-from lib.data import load_table
-from lib.factors import BY_KEY, KEYS, fmt
+from lib.cards import postcard_html
+from lib.charts import compare_map, compare_scores_chart, compare_values_chart
+from lib.data import load_shapes, load_table
+from lib.factors import BY_KEY, KEYS
 from lib.weights import EQUAL_WEIGHTS
 from lib.scoring import rank_counties
-from lib.theme import poster
+from lib.theme import NAVY, ORANGE, poster
 from lib.weather import DEFAULT_RANGE, with_weather
 
 temp_range = st.session_state.get("trip", {}).get("temp_range", DEFAULT_RANGE)
@@ -32,45 +33,40 @@ places = ranked.place.tolist()
 
 c1, c2 = st.columns(2)
 with c1:
-    a_name = st.selectbox("First county", places, index=0, key="cmp_a")
+    a_name = st.selectbox("Stop A", places, index=0, key="cmp_a")
 with c2:
     default_b = places.index("Benton County, AR") if "Benton County, AR" in places else 1
-    b_name = st.selectbox("Second county", places, index=default_b if places[default_b] != a_name else 1, key="cmp_b")
+    b_name = st.selectbox("Stop B", places, index=default_b if places[default_b] != a_name else 1, key="cmp_b")
 
 a = ranked[ranked.place == a_name].iloc[0]
 b = ranked[ranked.place == b_name].iloc[0]
 
 
-def better(k):
+def winner(k):
+    """Which county does better on factor k: "a", "b", or None for a tie or a blank."""
     f = BY_KEY[k]
     va, vb = a[f["column"]], b[f["column"]]
-    if pd.isna(va) or pd.isna(vb):
-        return "–"
-    if va == vb:
-        return "Tie"
-    a_wins = (va > vb) == f["higher_is_better"]
-    return a.place if a_wins else b.place
+    if pd.isna(va) or pd.isna(vb) or va == vb:
+        return None
+    return "a" if (va > vb) == f["higher_is_better"] else "b"
 
 
-rows = [{
-    "Factor": "Fit score (0–100)",
-    a.place: f"{a.fit_score:.1f} (rank #{int(a['rank'])})",
-    b.place: f"{b.fit_score:.1f} (rank #{int(b['rank'])})",
-    "Better": "Tie" if a.fit_score == b.fit_score else (a.place if a.fit_score > b.fit_score else b.place),
-}]
-for k in KEYS:
-    f = BY_KEY[k]
-    rows.append({
-        "Factor": f"{f['label']} ({f['unit']})" + ("" if weights[k] > 0 else " · not weighted"),
-        a.place: fmt(k, a[f["column"]]),
-        b.place: fmt(k, b[f["column"]]),
-        "Better": better(k),
-    })
-rows.append({
-    "Factor": "Residents (2024)",
-    a.place: f"{a.POPESTIMATE2024:,.0f}", b.place: f"{b.POPESTIMATE2024:,.0f}", "Better": "–",
-})
-st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+wins = {"a": {k for k in KEYS if winner(k) == "a"}, "b": {k for k in KEYS if winner(k) == "b"}}
+better_fit = None if a.fit_score == b.fit_score else ("a" if a.fit_score > b.fit_score else "b")
+
+# Two postcards side by side; a check marks each factor where that county does better.
+p1, p2 = st.columns(2, gap="large")
+for col, row, side, color in [(p1, a, "a", NAVY), (p2, b, "b", ORANGE)]:
+    tag = f"Stop {side.upper()}" + (" · the better fit" if better_fit == side else "")
+    with col:
+        st.markdown(postcard_html(row, weights, len(ranked), accent=color, wins=wins[side], tag=tag),
+                    unsafe_allow_html=True)
+st.caption("✓ better marks the county with the better value on that factor (lower rent; higher for the "
+           "other five). Scores are percentiles among the ranked counties, 0 = worst and 100 = best.")
+
+st.plotly_chart(compare_map(ranked, load_shapes(), a, b, weights), width="stretch",
+                config={"scrollZoom": False, "displayModeBar": False})
+st.caption("Navy star: Stop A · orange star: Stop B. Hover a star to see how that county fits your dials.")
 
 st.plotly_chart(compare_scores_chart(a, b, weights), width="stretch")
 

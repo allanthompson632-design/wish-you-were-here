@@ -79,10 +79,9 @@ def fit_synopsis(row: pd.Series, weights: dict, n_ranked: int) -> str:
     return "<br>".join(lines)
 
 
-def fit_map(ranked: pd.DataFrame, shapes: dict, selected: str | None, weights: dict,
-            n_ranked: int | None = None) -> go.Figure:
+def _fit_layers(fig: go.Figure, ranked: pd.DataFrame, shapes: dict):
+    """The two map layers both maps share: blank counties, then fit score by county."""
     all_ids = [f["id"] for f in shapes["features"]]
-    fig = go.Figure()
     # Base layer: every county, so unranked ones show as blank paper.
     fig.add_choropleth(
         geojson=shapes, locations=all_ids, z=[0] * len(all_ids),
@@ -97,6 +96,12 @@ def fit_map(ranked: pd.DataFrame, shapes: dict, selected: str | None, weights: d
         customdata=ranked[["place", "rank"]].values,
         hovertemplate="<b>%{customdata[0]}</b><br>Fit score %{z:.1f} · rank #%{customdata[1]}<extra></extra>",
     )
+
+
+def fit_map(ranked: pd.DataFrame, shapes: dict, selected: str | None, weights: dict,
+            n_ranked: int | None = None) -> go.Figure:
+    fig = go.Figure()
+    _fit_layers(fig, ranked, shapes)
     if selected is not None and selected in set(ranked.fips):
         fig.add_choropleth(
             geojson=shapes, locations=[selected], z=[1], showscale=False,
@@ -126,6 +131,33 @@ def fit_map(ranked: pd.DataFrame, shapes: dict, selected: str | None, weights: d
         title="Fit score by county (0–100)",
         height=520, margin=dict(l=0, r=0, t=50, b=0), dragmode=False, clickmode="event+select",
     )
+    return fig
+
+
+def compare_map(ranked: pd.DataFrame, shapes: dict, a: pd.Series, b: pd.Series, weights: dict) -> go.Figure:
+    """The fit-score map with the two compared counties outlined and starred."""
+    fig = go.Figure()
+    _fit_layers(fig, ranked, shapes)
+    n_ranked = len(ranked)
+    for row, color, tag in [(a, NAVY, "A"), (b, ORANGE, "B")]:
+        fig.add_choropleth(
+            geojson=shapes, locations=[row.fips], z=[1], showscale=False,
+            colorscale=[[0, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]],
+            marker_line=dict(color=color, width=3), hoverinfo="skip",
+        )
+        fig.add_scattergeo(
+            lat=[row.INTPTLAT], lon=[row.INTPTLONG], mode="markers+text",
+            marker=dict(size=28, color=color, symbol="star", line=dict(color=PAPER, width=3)),
+            text=[tag], textposition="top center",
+            textfont=dict(family=HEAD_FONT, size=17, color=NAVY,
+                          shadow=f"0 0 3px {PAPER}, 0 0 3px {PAPER}, 0 0 3px {PAPER}"),
+            hovertext=[f"<b>Stop {tag}</b><br>" + fit_synopsis(row, weights, n_ranked)],
+            hovertemplate="%{hovertext}<extra></extra>", hoverlabel=dict(align="left"), showlegend=False,
+        )
+    fig.update_geos(scope="usa", projection_type="albers usa", bgcolor="rgba(0,0,0,0)",
+                    showlakes=False, showland=False, showframe=False)
+    fig.update_layout(title="Fit score by county (0–100)", height=460,
+                      margin=dict(l=0, r=0, t=50, b=0), dragmode=False)
     return fig
 
 
