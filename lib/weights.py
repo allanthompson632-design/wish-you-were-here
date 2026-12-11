@@ -1,7 +1,7 @@
 """From the visitor's sliders to the weights.
 
-Each factor on the visitor's trip has a slider from 0 (does not matter) to
-10 (matters most); a factor left off the trip counts as 0. A factor's weight
+Each factor the visitor chooses has a slider from 0 (does not matter) to
+10 (matters most); a factor not chosen counts as 0. A factor's weight
 is its slider value divided by the sum of the slider values, in percent, so
 the weights always add to 100%.
 """
@@ -17,6 +17,19 @@ SLIDER_PROMPTS = {
     "fitness": "How much do parks, trails, and gyms nearby matter?",
     "education": "How much does a well-educated community matter?",
     "weather": "How much does comfortable weather matter?",
+}
+
+
+# Tick-box labels and short descriptions on the "What matters to you?" step.
+CHECK_LABELS = {"rent": "rent", "jobs": "jobs", "growth": "growth",
+                "fitness": "fitness", "education": "education", "weather": "weather"}
+CHOICE_BLURBS = {
+    "rent": "Low typical monthly rent (Zillow, September 2026).",
+    "jobs": "Growth in the number of employed residents, 2018 to 2023.",
+    "growth": "Growth in the number of residents, 2020 to 2024.",
+    "fitness": "Share of residents living near a park, trail, or gym.",
+    "education": "Share of adults aged 25 to 44 with some college.",
+    "weather": "Months a year at a temperature you find comfortable.",
 }
 
 

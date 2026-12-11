@@ -1,61 +1,58 @@
-"""Page 1: the packing quiz, the sliders, then the ranking, the map, and the charts."""
+"""Page 1: choose the factors, set the sliders, then the ranking, the map, and the charts."""
 
 import streamlit as st
 
 from lib.charts import contributions_chart, fit_map, weights_chart
 from lib.data import load_shapes, load_table
 from lib.factors import BY_KEY, KEYS, fmt
-from lib.quiz import QUIZ
 from lib.scoring import rank_counties
 from lib.theme import poster
 from lib.weather import DEFAULT_RANGE, TEMP_MAX, TEMP_MIN, with_weather
-from lib.weights import SLIDER_MAX, SLIDER_MIN, SLIDER_PROMPTS, weights_from_sliders
+from lib.weights import (CHECK_LABELS, CHOICE_BLURBS, SLIDER_DEFAULT, SLIDER_MAX, SLIDER_MIN, SLIDER_PROMPTS,
+                         weights_from_sliders)
 
 poster("Est. for the class of 2027 · Over 1,300 destinations",
        "WISH YOU WERE HERE",
-       "Where should a finance graduate live? Pack your bags, set the dials, and we will plan your route.")
+       "Where should a finance graduate live? Pick what matters, set the dials, and we will plan your route.")
 
 
-def reset_trip():
-    """Forget the quiz and the sliders, so the visitor starts over."""
+def change_factors():
+    """Go back to step 1, remembering the visitor's choices and dials as the starting point."""
+    if "trip" in st.session_state:
+        st.session_state.last_choice = {
+            "chosen": st.session_state.trip["chosen"],
+            "sliders": dict(st.session_state.saved_sliders),
+            "temp_range": st.session_state.trip["temp_range"],
+        }
     for k in ["trip", "saved_sliders", "weights", "picked", "temp_range_w"] + [f"slider_{k}" for k in KEYS]:
         st.session_state.pop(k, None)
 
 
-# ---------------------------------------------------------------- step 1: the quiz
+# ---------------------------------------------------------------- step 1: choose the factors
 if "trip" not in st.session_state:
-    st.markdown("## Step 1 · Pack your bags")
-    st.write("Six quick questions decide which factors come on your trip. Anything you answer "
-             "\"does not matter\" stays home and does not count. Your answers also set where each "
-             "slider starts in step 2, where you can fine-tune them.")
-    with st.form("quiz"):
-        answers = {}
-        for k in KEYS:
-            q = QUIZ[k]
-            st.markdown(f'<div class="ticket" style="border-color:{BY_KEY[k]["color"]};">'
-                        f'<div class="stop" style="color:{BY_KEY[k]["color"]};">{q["stop"]}</div>'
-                        f'<div class="prompt">{q["prompt"]}</div></div>', unsafe_allow_html=True)
-            labels = [label for label, _ in q["options"]]
-            pick = st.radio(q["prompt"], labels, index=None, key=f"quiz_{k}", label_visibility="collapsed")
-            answers[k] = None if pick is None else labels.index(pick)
-            if k == "weather":
-                temp_range = st.slider("If weather matters: which average monthly temperature feels "
-                                       "comfortable to you (°F)?", TEMP_MIN, TEMP_MAX, DEFAULT_RANGE,
-                                       step=1, format="%d°F")
-        submitted = st.form_submit_button("Stamp my passport ✈")
+    last = st.session_state.get("last_choice", {"chosen": [], "sliders": {}, "temp_range": DEFAULT_RANGE})
+    st.markdown("## Step 1 · What matters to you?")
+    st.write("Tick every factor you want in your ranking. Factors you leave unticked do not count. "
+             "In step 2 you will set how much each ticked factor matters.")
+    with st.form("choose"):
+        grid = st.columns(3, gap="medium")
+        for i, k in enumerate(KEYS):
+            f = BY_KEY[k]
+            with grid[i % 3]:
+                st.markdown(f'<div class="ticket" style="border-color:{f["color"]};">'
+                            f'<div class="stop" style="color:{f["color"]};">{f["label"]}</div>'
+                            f'<div class="blurb">{CHOICE_BLURBS[k]}</div></div>', unsafe_allow_html=True)
+                st.checkbox(f"Include {CHECK_LABELS[k]}", value=k in last["chosen"], key=f"pick_{k}")
+        submitted = st.form_submit_button("Next: set my dials →")
     if submitted:
-        missing = [BY_KEY[k]["label"] for k in KEYS if answers[k] is None]
-        seeds = {k: QUIZ[k]["options"][answers[k]][1] for k in KEYS if answers[k] is not None}
-        chosen = [k for k in KEYS if seeds.get(k) is not None]
-        if missing:
-            st.error(f"Answer every stop first. Still open: {', '.join(missing)}.")
-        elif not chosen:
-            st.error("Everything stayed home. Pack at least one factor so there is something to rank.")
+        chosen = [k for k in KEYS if st.session_state[f"pick_{k}"]]
+        if not chosen:
+            st.error("Tick at least one factor so there is something to rank.")
         else:
-            st.session_state.trip = {"chosen": chosen, "temp_range": tuple(temp_range)}
-            st.session_state.saved_sliders = {k: seeds[k] for k in chosen}
+            st.session_state.trip = {"chosen": chosen, "temp_range": tuple(last["temp_range"])}
+            st.session_state.saved_sliders = {k: last["sliders"].get(k, SLIDER_DEFAULT) for k in chosen}
             for k in chosen:
-                st.session_state[f"slider_{k}"] = seeds[k]
+                st.session_state[f"slider_{k}"] = st.session_state.saved_sliders[k]
             st.rerun()
     st.stop()
 
@@ -74,8 +71,8 @@ if "temp_range_w" not in st.session_state:
 
 st.markdown("## Step 2 · Set your dials")
 left_home = [BY_KEY[k]["label"] for k in KEYS if k not in chosen]
-st.write(f"Your trip packs **{len(chosen)} factor{'s' if len(chosen) > 1 else ''}**"
-         + (f"; staying home: {', '.join(left_home)}." if left_home else ".")
+st.write(f"You chose **{len(chosen)} factor{'s' if len(chosen) > 1 else ''}**"
+         + (f"; not used: {', '.join(left_home)}." if left_home else ".")
          + f" Slide each dial from **{SLIDER_MIN}** (does not matter) to **{SLIDER_MAX}** (matters most). "
            "Each factor's weight is its dial divided by the total of your dials. The ranking below "
            "updates as you slide.")
@@ -94,7 +91,7 @@ for i, k in enumerate(chosen):
             st.slider("Comfortable average monthly temperature (°F)", TEMP_MIN, TEMP_MAX,
                       step=1, format="%d°F", key="temp_range_w")
             trip["temp_range"] = tuple(st.session_state.temp_range_w)
-st.button("Retake the quiz", on_click=reset_trip)
+st.button("← Change my factors", on_click=change_factors)
 c1, c2 = st.columns([3, 2], gap="large")
 
 temp_range = trip["temp_range"]
@@ -115,7 +112,7 @@ with c2:
     for k in chosen:
         st.markdown(f"- **{BY_KEY[k]['label']}**: {saved[k]} ÷ {total} = **{weights[k]:.1f}%**")
     if left_home:
-        st.caption(f"Staying home (weight 0%): {', '.join(left_home)}.")
+        st.caption(f"Not used (weight 0%): {', '.join(left_home)}.")
 
 zeroed = [BY_KEY[k]["label"] for k in KEYS if weights[k] == 0]
 note = (f" Factors with weight 0 ({', '.join(zeroed)}) do not count, so counties missing them can still be ranked."

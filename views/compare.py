@@ -19,9 +19,9 @@ poster("Two tickets · One decision", "COMPARE TWO STOPS",
 weights = st.session_state.get("weights")
 if weights is None:
     weights = EQUAL_WEIGHTS
-    st.info(f"You have not taken the quiz yet (or every dial is at 0), so all {len(KEYS)} factors count "
+    st.info(f"You have not chosen your factors yet (or every dial is at 0), so all {len(KEYS)} factors count "
             f"equally here ({100 / len(KEYS):.1f}% each) and comfortable weather means {temp_range[0]}–"
-            f"{temp_range[1]}°F. Take the quiz on *Plan your trip* to use your own weights.")
+            f"{temp_range[1]}°F. Choose them on *Plan your trip* to use your own weights.")
 else:
     st.caption("Using your slider weights: " + ", ".join(
         f"{BY_KEY[k]['label']} {weights[k]:.0f}%" for k in KEYS if weights[k] > 0)

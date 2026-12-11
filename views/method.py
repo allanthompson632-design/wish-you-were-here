@@ -5,16 +5,15 @@ import streamlit as st
 
 from lib.data import load_table
 from lib.factors import BY_KEY, FACTORS, KEYS
-from lib.quiz import QUIZ
 from lib.scoring import rank_counties
 from lib.theme import poster
 from lib.weather import DEFAULT_RANGE, MONTHS, with_weather
-from lib.weights import EQUAL_WEIGHTS, SLIDER_MAX, SLIDER_MIN
+from lib.weights import EQUAL_WEIGHTS, SLIDER_DEFAULT, SLIDER_MAX, SLIDER_MIN
 
 trip = st.session_state.get("trip")
 temp_range = trip["temp_range"] if trip else DEFAULT_RANGE
 table = with_weather(load_table(), temp_range)
-poster("The fine print", "HOW THIS WORKS", "The data, the quiz, the dials, the math, and the caveats.")
+poster("The fine print", "HOW THIS WORKS", "The data, your choices, the dials, the math, and the caveats.")
 
 n_all = len(table)
 n_rent = table.rent_2026_09.notna().sum()
@@ -65,34 +64,28 @@ five-digit county code:
 )
 
 # ------------------------------------------------------------------ weights
-st.markdown("## 2. From your answers to the weights")
+st.markdown("## 2. From your choices to the weights")
 st.markdown(
     f"""
-**Step 1, the quiz, picks the factors.** One question per factor has three answers. The first two
-put the factor on your trip and start its slider at 8 or 5. The third ("does not matter") leaves the
-factor at home, where its weight is 0. The weather question also asks which average monthly
-temperature feels comfortable to you.
+**Step 1 picks the factors.** The *Plan your trip* page asks "What matters to you?" and lists all six
+factors with a tick box each. Only ticked factors count; an unticked factor gets a weight of 0.
 
-**Step 2, the sliders, set the weights.** Each factor on your trip gets a slider from {SLIDER_MIN}
-(does not matter) to {SLIDER_MAX} (matters most). A factor's **weight** is its slider value divided by
-the sum of all the slider values, times 100, so the weights always add to 100%. A factor at 0 does not
-count. The *Plan your trip* page shows each slider value, the total, and the resulting weight.
+**Step 2, the sliders, set the weights.** Each ticked factor gets a slider from {SLIDER_MIN}
+(does not matter) to {SLIDER_MAX} (matters most), starting at {SLIDER_DEFAULT}. A factor's **weight**
+is its slider value divided by the sum of all the slider values, times 100, so the weights always add
+to 100%. A factor at 0 does not count. The comfortable-weather card also has a temperature range,
+starting at {DEFAULT_RANGE[0]}°F to {DEFAULT_RANGE[1]}°F. The page shows each slider value, the total,
+and the resulting weight.
 """
 )
-st.dataframe(pd.DataFrame([{
-    "Factor": BY_KEY[k]["label"],
-    "Question": QUIZ[k]["prompt"],
-    "Answer": label,
-    "Starting slider": "stays home (0)" if seed is None else str(seed),
-} for k in KEYS for label, seed in QUIZ[k]["options"]]), hide_index=True, width="stretch", height=420)
 
 saved = st.session_state.get("saved_sliders")
 if trip and saved and sum(saved.values()) > 0:
     total = sum(saved.values())
-    st.write("With your current answers and sliders:")
+    st.write("With your current choices and sliders:")
     st.dataframe(pd.DataFrame([{
         "Factor": BY_KEY[k]["label"],
-        "Slider (0–10)": str(saved.get(k, 0)) if k in trip["chosen"] else "stays home",
+        "Slider (0–10)": str(saved.get(k, 0)) if k in trip["chosen"] else "not used",
         "Weight (%)": round(saved.get(k, 0) / total * 100, 1),
     } for k in KEYS]), hide_index=True)
 

@@ -89,6 +89,9 @@ h1, h2, h3, h4 {{
 .ticket .stop {{
     font-family: {HEAD_FONT}; color: {ORANGE}; font-size: 0.95rem; letter-spacing: 0.06em;
 }}
+.ticket .blurb {{
+    font-family: {BODY_FONT}; font-size: 0.98rem; color: {INK}; padding-bottom: 0.4rem;
+}}
 .ticket .prompt {{
     font-family: {BODY_FONT}; font-weight: 700; font-size: 1.15rem; color: {INK};
 }}
