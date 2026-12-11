@@ -2,12 +2,12 @@
 
 import streamlit as st
 
-from lib.cards import postcard_html
+from lib.cards import empty_card_html, factor_wins, postcard_html
 from lib.charts import contributions_chart, fit_map, weights_chart
 from lib.data import load_shapes, load_table
 from lib.factors import BY_KEY, KEYS
 from lib.scoring import rank_counties
-from lib.theme import poster
+from lib.theme import NAVY, ORANGE, poster
 from lib.weather import DEFAULT_RANGE, TEMP_MAX, TEMP_MIN, with_weather
 from lib.weights import (CHECK_LABELS, CHOICE_BLURBS, SLIDER_DEFAULT, SLIDER_MAX, SLIDER_MIN, SLIDER_PROMPTS,
                          weights_from_sliders)
@@ -25,7 +25,7 @@ def change_factors():
             "sliders": dict(st.session_state.saved_sliders),
             "temp_range": st.session_state.trip["temp_range"],
         }
-    for k in ["trip", "saved_sliders", "weights", "picked", "temp_range_w"] + [f"slider_{k}" for k in KEYS]:
+    for k in ["trip", "saved_sliders", "weights", "picked", "map_last", "temp_range_w"] + [f"slider_{k}" for k in KEYS]:
         st.session_state.pop(k, None)
 
 
@@ -142,33 +142,60 @@ if shown.empty:
     st.warning("No county passes those filters. Try a lower population or more states.")
     st.stop()
 
-# ---------------------------------------------------------------- map + postcard
+# ---------------------------------------------------------------- map, table, postcards
+# Your winner is the best fit among the counties shown. Clicking a county on the map or a
+# row in the table sets "your pick", whose postcard sits next to the winner's.
+winner = shown.iloc[0]
+top25 = shown.head(25)
+
+
+# A click on the map or in the table sets "your pick". A map click also clears the table's
+# tick (by giving the table a new key). The map keeps its key, so clicking an already-selected
+# dot deselects it; that counts as picking that county again.
+st.session_state.setdefault("table_ver", 0)
+table_key = f"top25_{st.session_state.table_ver}"
+
+
+def on_map_click():
+    pts = st.session_state["map"].get("selection", {}).get("points", [])
+    ids = [p.get("location") or (p.get("customdata") or [None])[0] for p in pts]
+    clicked = next((i for i in ids if i in set(st.session_state.clickable_fips)), None)
+    if clicked is None and not pts:
+        clicked = st.session_state.get("map_last")  # the selected dot was clicked again
+    if clicked:
+        st.session_state.picked = st.session_state.map_last = clicked
+        st.session_state.table_ver += 1
+
+
+def on_table_click():
+    rows = st.session_state[table_key].get("selection", {}).get("rows", [])
+    fips_listed = st.session_state.table_fips
+    st.session_state.picked = fips_listed[rows[0]] if rows and rows[0] < len(fips_listed) else None
+
+
+# What the callbacks need on the next run: the counties on the map and the table's row order.
+st.session_state.clickable_fips = shown.fips.tolist()
+st.session_state.table_fips = top25.fips.tolist()
+
 picked = st.session_state.get("picked")
 if picked not in set(shown.fips):
-    picked = shown.fips.iloc[0]
+    picked = None
 
 # The map, full width.
-event = st.plotly_chart(fit_map(shown, load_shapes(), picked, weights, len(ranked)), width="stretch",
-                        on_select="rerun", selection_mode="points", key="map",
-                        config={"scrollZoom": False, "displayModeBar": False})
+st.plotly_chart(fit_map(shown, load_shapes(), picked or winner.fips, weights, len(ranked)),
+                width="stretch", on_select=on_map_click,
+                selection_mode="points", key="map",
+                config={"scrollZoom": False, "displayModeBar": False})
 st.caption("★ your best fit · ● the rest of your top 10 · pale counties lack data for a factor you chose. "
-           "Hover a star or dot to see how it fits your dials; click any county to send yourself its postcard.")
-pts = (event or {}).get("selection", {}).get("points", []) if event else []
-ids = [p.get("location") or (p.get("customdata") or [None])[0] for p in pts]
-clicked = next((i for i in ids if i in set(shown.fips)), None)
-if clicked and clicked != st.session_state.get("picked"):
-    st.session_state.picked = clicked
-    st.rerun()
-
-# The postcard for the picked county, under the map.
-row = ranked[ranked.fips == picked].iloc[0]
-st.markdown(postcard_html(row, weights, len(ranked)), unsafe_allow_html=True)
+           "Hover a star or dot to see how it fits your dials. Click any county, here or in the table "
+           "below, to set its postcard next to your winner's.")
 
 # ---------------------------------------------------------------- ranking table
 st.markdown("### Top 25 destinations")
 cols = ["rank", "place", "fit_score"] + [BY_KEY[k]["column"] for k in chosen] + ["POPESTIMATE2024"]
 st.dataframe(
-    shown[cols].head(25), hide_index=True, width="stretch",
+    top25[cols], hide_index=True, width="stretch", key=table_key,
+    on_select=on_table_click, selection_mode="single-row",
     column_config={
         "rank": st.column_config.NumberColumn("National rank", format="#%d"),
         "place": "County",
@@ -182,6 +209,33 @@ st.dataframe(
         "POPESTIMATE2024": st.column_config.NumberColumn("Residents (2024)", format="%,.0f"),
     },
 )
+st.caption("Click the box at the left of a row to set that county's postcard next to your winner's.")
+
+# ---------------------------------------------------------------- postcards
+st.markdown("### Your winner vs. your pick")
+p1, p2 = st.columns(2, gap="large")
+if picked is None or picked == winner.fips:
+    with p1:
+        st.markdown(postcard_html(winner, weights, len(ranked), accent=NAVY, tag="Your winner"),
+                    unsafe_allow_html=True)
+    with p2:
+        st.markdown(empty_card_html(
+            "Click a county in the table above or on the map, and its postcard lands here so you "
+            "can compare it with your winner.", ORANGE), unsafe_allow_html=True)
+else:
+    pick = ranked[ranked.fips == picked].iloc[0]
+    w_wins, p_wins = factor_wins(winner, pick)
+    with p1:
+        st.markdown(postcard_html(winner, weights, len(ranked), accent=NAVY, wins=w_wins, tag="Your winner"),
+                    unsafe_allow_html=True)
+    with p2:
+        st.markdown(postcard_html(pick, weights, len(ranked), accent=ORANGE, wins=p_wins, tag="Your pick"),
+                    unsafe_allow_html=True)
+    gap = winner.fit_score - pick.fit_score
+    pick_better = len(p_wins & set(chosen))
+    st.caption(f"✓ better marks the county with the better value on each factor (lower rent; higher for "
+               f"the other five). Your winner's fit score is {gap:.1f} points higher; your pick does better "
+               f"on {pick_better} of the {len(chosen)} factor{'s' if len(chosen) != 1 else ''} you chose.")
 
 st.plotly_chart(contributions_chart(shown.head(10), weights), width="stretch")
 st.page_link("views/compare.py", label="Compare two destinations side by side →", icon="⚖️")

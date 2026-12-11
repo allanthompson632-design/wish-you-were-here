@@ -3,7 +3,7 @@
 import pandas as pd
 import streamlit as st
 
-from lib.cards import postcard_html
+from lib.cards import factor_wins, postcard_html
 from lib.charts import compare_map, compare_scores_chart, compare_values_chart
 from lib.data import load_shapes, load_table
 from lib.factors import BY_KEY, KEYS
@@ -42,16 +42,8 @@ a = ranked[ranked.place == a_name].iloc[0]
 b = ranked[ranked.place == b_name].iloc[0]
 
 
-def winner(k):
-    """Which county does better on factor k: "a", "b", or None for a tie or a blank."""
-    f = BY_KEY[k]
-    va, vb = a[f["column"]], b[f["column"]]
-    if pd.isna(va) or pd.isna(vb) or va == vb:
-        return None
-    return "a" if (va > vb) == f["higher_is_better"] else "b"
-
-
-wins = {"a": {k for k in KEYS if winner(k) == "a"}, "b": {k for k in KEYS if winner(k) == "b"}}
+a_wins, b_wins = factor_wins(a, b)
+wins = {"a": a_wins, "b": b_wins}
 better_fit = None if a.fit_score == b.fit_score else ("a" if a.fit_score > b.fit_score else "b")
 
 # Two postcards side by side; a check marks each factor where that county does better.
