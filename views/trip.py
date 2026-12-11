@@ -168,9 +168,11 @@ def on_map_click():
 
 
 def on_table_click():
-    rows = st.session_state[table_key].get("selection", {}).get("rows", [])
+    # A click on a county name (or any cell in its row) reports (row position, column name).
+    cells = st.session_state[table_key].get("selection", {}).get("cells", [])
     fips_listed = st.session_state.table_fips
-    st.session_state.picked = fips_listed[rows[0]] if rows and rows[0] < len(fips_listed) else None
+    row = cells[0][0] if cells else None
+    st.session_state.picked = fips_listed[row] if row is not None and row < len(fips_listed) else None
 
 
 # What the callbacks need on the next run: the counties on the map and the table's row order.
@@ -195,10 +197,10 @@ st.markdown("### Top 25 destinations")
 cols = ["rank", "place", "fit_score"] + [BY_KEY[k]["column"] for k in chosen] + ["POPESTIMATE2024"]
 st.dataframe(
     top25[cols], hide_index=True, width="stretch", key=table_key,
-    on_select=on_table_click, selection_mode="single-row",
+    on_select=on_table_click, selection_mode="single-cell",
     column_config={
         "rank": st.column_config.NumberColumn("National rank", format="#%d"),
-        "place": "County",
+        "place": st.column_config.TextColumn("County (click to compare)"),
         "fit_score": st.column_config.ProgressColumn("Fit score (0–100)", min_value=0, max_value=100, format="%.1f"),
         "rent_2026_09": st.column_config.NumberColumn("Rent ($/month, Sep 2026)", format="$%,.0f"),
         "job_growth_2018_2023_pct": st.column_config.NumberColumn("Job outlook (% change in employed, 2018–23)", format="%+.1f%%"),
@@ -209,7 +211,7 @@ st.dataframe(
         "POPESTIMATE2024": st.column_config.NumberColumn("Residents (2024)", format="%,.0f"),
     },
 )
-st.caption("Click the box at the left of a row to set that county's postcard next to your winner's.")
+st.caption("Click a county's name to set its postcard next to your winner's.")
 
 # ---------------------------------------------------------------- postcards
 st.markdown("### Your winner vs. your pick")
