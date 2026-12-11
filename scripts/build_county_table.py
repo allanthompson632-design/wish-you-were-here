@@ -11,8 +11,8 @@ Joins, in the order of the Week 10 lab, then the capstone factors:
   4. FEMA disaster declarations, aggregated to one row per county
   5. Census CBSA delineation list, July 2023
   6. State population (many-to-one)
-  7. County Health Rankings 2025: access to exercise opportunities and
-     some college  (new source)
+  7. County Health Rankings 2025: access to exercise opportunities, some
+     college, and injury deaths  (new source)
   8. NOAA nClimDiv county monthly average temperature, 2015-2024  (new source)
 
 Run from the project folder:  python scripts/build_county_table.py
@@ -101,11 +101,37 @@ fema_agg = fema.groupby("fips").agg(
     fema_latest_declaration=("declarationDate", "max"),
 ).reset_index()
 fema_agg["fema_latest_declaration"] = fema_agg.fema_latest_declaration.str[:10]
+# Capstone factor: distinct federal disasters declared for the county, leaving out
+# "Biological" declarations (COVID-19 put nearly every county on that list).
+# FEMA still files some declarations under county codes that have since changed;
+# move those onto today's codes (a split county counts for each new piece).
+OLD_TO_NEW = {
+    "46113": ["46102"],           # Shannon County, SD -> Oglala Lakota County (2015)
+    "02261": ["02063", "02066"],  # Valdez-Cordova, AK -> Chugach + Copper River (2019)
+    "02270": ["02158"],           # Wade Hampton, AK -> Kusilvak Census Area (2015)
+    "02280": ["02195", "02275"],  # Wrangell-Petersburg, AK -> Petersburg + Wrangell
+    "02201": ["02198"],           # Prince of Wales-Outer Ketchikan, AK -> Prince of Wales-Hyder
+    "51515": ["51019"],           # Bedford city, VA -> Bedford County (2013)
+}
+natural = fema[fema.incidentType != "Biological"].copy()
+natural["fips"] = natural.fips.map(lambda f: OLD_TO_NEW.get(f, [f]))
+natural = natural.explode("fips")
+fema_agg = fema_agg.merge(
+    natural.groupby("fips").disasterNumber.nunique().rename("disasters_since_2015").reset_index(),
+    on="fips", how="outer")
+print(f"  FEMA declaration dates: {fema.declarationDate.min()[:10]} to {fema.declarationDate.max()[:10]}")
 report_join("FEMA", table, fema_agg)
 table = table.merge(fema_agg, on="fips", how="left")
-for c in ["fema_declaration_rows", "fema_distinct_disasters"]:
+# A county with no declaration row had no declared disaster: count 0. Puerto Rico's
+# municipios are in the FEMA file too, so they get real counts.
+for c in ["fema_declaration_rows", "fema_distinct_disasters", "disasters_since_2015"]:
     table[c] = table[c].fillna(0).astype(int)
-benton(table, ["fema_declaration_rows", "fema_distinct_disasters"])
+# Connecticut: FEMA uses the eight old counties, the gazetteer the nine planning
+# regions, and the two do not line up, so the disaster count is left blank there.
+table["disasters_since_2015"] = table.disasters_since_2015.astype("Float64")
+table.loc[table.fips.str.startswith("09"), "disasters_since_2015"] = pd.NA
+print(f"  disasters_since_2015: median {table.disasters_since_2015.median():.0f}, max {table.disasters_since_2015.max()}")
+benton(table, ["fema_declaration_rows", "fema_distinct_disasters", "disasters_since_2015"])
 
 # --- 5. metro area (CBSA) -------------------------------------------------
 cbsa = pd.read_excel(RAW / "list1_2023.xlsx", header=2, dtype=str)
@@ -130,14 +156,18 @@ chr_ = chr_[~chr_.fipscode.str.endswith("000")].rename(columns={"fipscode": "fip
 chr_["exercise_access_pct"] = pd.to_numeric(chr_.v132_rawvalue, errors="coerce") * 100
 # Some college: share of adults aged 25-44 with some education after high school.
 chr_["some_college_pct"] = pd.to_numeric(chr_.v069_rawvalue, errors="coerce") * 100
-chr_ = chr_[["fips", "exercise_access_pct", "some_college_pct"]]
+# Injury deaths: deaths from injuries (homicide, suicide, crashes, overdoses, falls)
+# per 100,000 residents. CHR 2025 no longer publishes a violent crime rate.
+chr_["injury_deaths_per_100k"] = pd.to_numeric(chr_.v135_rawvalue, errors="coerce")
+chr_ = chr_[["fips", "exercise_access_pct", "some_college_pct", "injury_deaths_per_100k"]]
 unmatched = report_join("County Health Rankings", table, chr_)
 if len(unmatched):
     print("  CHR rows without a county:", ", ".join(unmatched.fips))
 table = table.merge(chr_, on="fips", how="left")
 print(f"  counties with exercise access: {table.exercise_access_pct.notna().sum():,}")
 print(f"  counties with some college: {table.some_college_pct.notna().sum():,}")
-benton(table, ["exercise_access_pct", "some_college_pct"])
+print(f"  counties with injury deaths: {table.injury_deaths_per_100k.notna().sum():,}")
+benton(table, ["exercise_access_pct", "some_college_pct", "injury_deaths_per_100k"])
 
 # --- 8. NOAA county temperatures (new source) -----------------------------
 # NOAA numbers the states alphabetically (its own order, Arkansas = 03), not

@@ -43,7 +43,7 @@ def postcard_html(row, weights: dict, n_ranked: int, accent: str | None = None,
 def factor_wins(a, b) -> tuple[set, set]:
     """The factor keys where county a does better than b, and where b does better than a.
 
-    Ties (equal as shown on the card) and blanks count for neither. Lower is better for rent, higher for the others.
+    Ties (equal as shown on the card) and blanks count for neither. Direction follows each factor.
     """
     a_wins, b_wins = set(), set()
     for k in KEYS:

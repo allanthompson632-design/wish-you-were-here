@@ -13,23 +13,30 @@ SLIDER_MIN, SLIDER_MAX, SLIDER_DEFAULT = 0, 10, 5
 SLIDER_PROMPTS = {
     "rent": "How much does low rent matter to you?",
     "jobs": "How much do you want a place where employers keep hiring?",
+    "income": "How much do high local incomes matter to you?",
     "growth": "How much do you want a fast-growing place?",
     "fitness": "How much do parks, trails, and gyms nearby matter?",
     "education": "How much does a well-educated community matter?",
     "weather": "How much does comfortable weather matter?",
+    "safety": "How much does a safe place matter to you?",
+    "disasters": "How much do you want to avoid hurricanes, floods, and fires?",
 }
 
 
 # Tick-box labels and short descriptions on the "What matters to you?" step.
-CHECK_LABELS = {"rent": "rent", "jobs": "jobs", "growth": "growth",
-                "fitness": "fitness", "education": "education", "weather": "weather"}
+CHECK_LABELS = {"rent": "rent", "jobs": "jobs", "income": "income", "growth": "growth",
+                "fitness": "fitness", "education": "education", "weather": "weather",
+                "safety": "safety", "disasters": "disasters"}
 CHOICE_BLURBS = {
     "rent": "Low typical monthly rent (Zillow, September 2026).",
     "jobs": "Growth in the number of employed residents, 2018 to 2023.",
+    "income": "High median household income (2022).",
     "growth": "Growth in the number of residents, 2020 to 2024.",
     "fitness": "Share of residents living near a park, trail, or gym.",
     "education": "Share of adults aged 25 to 44 with some college.",
     "weather": "Months a year at a temperature you find comfortable.",
+    "safety": "Few deaths from injuries, crime, crashes, and overdoses.",
+    "disasters": "Few federal disaster declarations since 2015.",
 }
 
 

@@ -1,4 +1,4 @@
-"""The six factors the website ranks counties on: one place for every label,
+"""The nine factors the website ranks counties on: one place for every label,
 unit, direction, source, and date, so the pages and the methodology agree."""
 
 FACTORS = [
@@ -28,6 +28,21 @@ FACTORS = [
         "source": "USDA Economic Research Service, county unemployment and income file "
                   "(from the BLS Local Area Unemployment Statistics)",
         "date": "Annual averages 2018 and 2023; file dated 31 January 2025",
+    },
+    {
+        "key": "income",
+        "column": "Median_Household_Income_2022",
+        "label": "Median income",
+        "unit": "$ median household income, 2022",
+        "short_unit": "$ per household",
+        "fmt": "${:,.0f}",
+        "higher_is_better": True,
+        "color": "#6A994E",
+        "what": "The median household income in the county in 2022: half of households earn more, "
+                "half earn less.",
+        "source": "USDA Economic Research Service, county unemployment and income file "
+                  "(from the Census Bureau's Small Area Income and Poverty Estimates)",
+        "date": "2022; file dated 31 January 2025",
     },
     {
         "key": "growth",
@@ -91,10 +106,49 @@ FACTORS = [
                   "monthly average temperature (climdiv-tmpccy, file of 7 December 2026)",
         "date": "Monthly averages over 2015–2024",
     },
+    {
+        "key": "safety",
+        "column": "injury_deaths_per_100k",
+        "label": "Safety",
+        "unit": "injury deaths per 100,000 residents",
+        "short_unit": "deaths per 100,000",
+        "fmt": "{:.0f} per 100k",
+        "higher_is_better": False,
+        "color": "#B5446E",
+        "what": "Deaths from injuries per 100,000 residents: homicides, suicides, traffic crashes, "
+                "drug overdoses, falls, and other injuries (County Health Rankings measure "
+                "'Injury Deaths'). Fewer is safer. CHR's 2025 file no longer includes a violent "
+                "crime rate, so this is the broadest county-level safety measure available.",
+        "source": "County Health Rankings & Roadmaps, University of Wisconsin Population "
+                  "Health Institute (analytic data file, version 2), from CDC death records",
+        "date": "2025 release",
+    },
+    {
+        "key": "disasters",
+        "column": "disasters_since_2015",
+        "label": "Disaster risk",
+        "unit": "federal disasters declared since 2015",
+        "short_unit": "disasters since 2015",
+        "fmt": "{:.0f} disasters",
+        "higher_is_better": False,
+        "color": "#8D6346",
+        "what": "The number of separate federal disaster or emergency declarations covering the "
+                "county, such as hurricanes, floods, wildfires, severe storms, and winter storms. "
+                "COVID-19 ('Biological') declarations are left out because they covered nearly "
+                "every county. Fewer is better.",
+        "source": "FEMA OpenFEMA Disaster Declarations Summaries (course snapshot of 26 October 2026)",
+        "date": "Declarations from 7 January 2015 to 17 October 2026",
+    },
 ]
 
 BY_KEY = {f["key"]: f for f in FACTORS}
 KEYS = [f["key"] for f in FACTORS]
+
+
+# For captions: "lower rent, safety deaths, and disasters; higher for the others".
+LOWER_IS_BETTER = [f["key"] for f in FACTORS if not f["higher_is_better"]]
+DIRECTION_NOTE = ("lower is better for rent, injury deaths (safety), and disasters; "
+                  "higher is better for the others")
 
 
 def fmt(key, value):

@@ -5,7 +5,7 @@ import streamlit as st
 from lib.cards import empty_card_html, factor_wins, postcard_html
 from lib.charts import contributions_chart, fit_map, weights_chart
 from lib.data import load_shapes, load_table
-from lib.factors import BY_KEY, KEYS
+from lib.factors import BY_KEY, DIRECTION_NOTE, KEYS
 from lib.scoring import rank_counties
 from lib.theme import NAVY, ORANGE, poster
 from lib.weather import DEFAULT_RANGE, TEMP_MAX, TEMP_MIN, with_weather
@@ -208,6 +208,9 @@ st.dataframe(
         "exercise_access_pct": st.column_config.NumberColumn("Fitness access (% near a park or gym)", format="%.0f%%"),
         "some_college_pct": st.column_config.NumberColumn("Education (% of adults 25–44 with some college)", format="%.0f%%"),
         "comfortable_months": st.column_config.NumberColumn(f"Comfortable weather (months at {temp_range[0]}–{temp_range[1]}°F)", format="%d"),
+        "Median_Household_Income_2022": st.column_config.NumberColumn("Median income ($, 2022)", format="$%,.0f"),
+        "injury_deaths_per_100k": st.column_config.NumberColumn("Safety (injury deaths per 100k)", format="%.0f"),
+        "disasters_since_2015": st.column_config.NumberColumn("Disasters (declared since 2015)", format="%d"),
         "POPESTIMATE2024": st.column_config.NumberColumn("Residents (2024)", format="%,.0f"),
     },
 )
@@ -235,8 +238,8 @@ else:
                     unsafe_allow_html=True)
     gap = winner.fit_score - pick.fit_score
     pick_better = len(p_wins & set(chosen))
-    st.caption(f"✓ better marks the county with the better value on each factor (lower rent; higher for "
-               f"the other five). Your winner's fit score is {gap:.1f} points higher; your pick does better "
+    st.caption(f"✓ better marks the county with the better value on each factor ({DIRECTION_NOTE}). "
+               f"Your winner's fit score is {gap:.1f} points higher; your pick does better "
                f"on {pick_better} of the {len(chosen)} factor{'s' if len(chosen) != 1 else ''} you chose.")
 
 st.plotly_chart(contributions_chart(shown.head(10), weights), width="stretch")

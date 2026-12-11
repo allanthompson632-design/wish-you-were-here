@@ -18,6 +18,9 @@ poster("The fine print", "HOW THIS WORKS", "The data, your choices, the dials, t
 n_all = len(table)
 n_rent = table.rent_2026_09.notna().sum()
 n_full = table[[f["column"] for f in FACTORS]].notna().all(axis=1).sum()
+NUM_WORD = {6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}.get(len(FACTORS), str(len(FACTORS)))
+lower = [BY_KEY[k]["label"].lower() for k in KEYS if not BY_KEY[k]["higher_is_better"]]
+LOWER_TEXT = ", ".join(lower[:-1]) + ", and " + lower[-1] if len(lower) > 1 else lower[0]
 
 # ------------------------------------------------------------------ data
 st.markdown("## 1. The data")
@@ -25,11 +28,10 @@ st.write(
     f"The website starts from the US Census Bureau's 2025 county gazetteer, the official list of "
     f"{n_all:,} counties and county equivalents (Puerto Rico's 78 municipios included). Every other "
     "source is joined onto that list by the five-digit county code (FIPS), stored as text so that a "
-    "code such as 05007 keeps its leading zero. The same table also carries median income, "
-    "unemployment, FEMA disaster declarations, and metro areas, which the site keeps for context "
-    "but does not score."
+    "code such as 05007 keeps its leading zero. The same table also carries unemployment and "
+    "metro areas, which the site keeps for context but does not score."
 )
-st.markdown("### The six factors")
+st.markdown(f"### The {NUM_WORD} factors")
 cols = st.columns(2)
 for i, f in enumerate(FACTORS):
     n_have = table[MONTHS[0]].notna().sum() if f["key"] == "weather" else table[f["column"]].notna().sum()
@@ -48,18 +50,25 @@ for i, f in enumerate(FACTORS):
         )
 st.markdown(
     f"""
-Three factors come from sources downloaded on top of the class county table, each joined by the
-five-digit county code:
+Rent, job outlook, median income, population growth, and disaster risk come from the class county
+table. Four factors come from sources downloaded on top of it, each joined by the five-digit county
+code:
 
-- **Fitness access** and **Education** come from the County Health Rankings 2025 analytic file
-  ({table.exercise_access_pct.notna().sum():,} and {table.some_college_pct.notna().sum():,} counties
-  matched).
+- **Fitness access**, **Education**, and **Safety** come from the County Health Rankings 2025
+  analytic file ({table.exercise_access_pct.notna().sum():,}, {table.some_college_pct.notna().sum():,},
+  and {table.injury_deaths_per_100k.notna().sum():,} counties matched). CHR's 2025 file no longer
+  publishes a violent crime rate (the FBI's switch to a new crime reporting system left too many
+  county gaps), so Safety uses its injury death rate instead.
 - **Comfortable weather** comes from NOAA's nClimDiv county temperature file
   ({table[MONTHS[0]].notna().sum():,} counties matched). NOAA numbers the states in its own
   alphabetical order (Arkansas is 03) rather than by Census code (Arkansas is 05), so each NOAA state
   number is translated to the Census code before the join. For every county the site keeps the
   average temperature of each calendar month over 2015–2024. A month counts as comfortable when that
   average falls inside your range ({temp_range[0]}°F to {temp_range[1]}°F right now, ends included).
+
+**Disaster risk** counts FEMA declarations from the class file. FEMA still files some declarations
+under county codes that have since changed (for example Shannon County, South Dakota, now Oglala
+Lakota County), so those are moved onto today's codes before counting.
 """
 )
 
@@ -67,7 +76,7 @@ five-digit county code:
 st.markdown("## 2. From your choices to the weights")
 st.markdown(
     f"""
-**Step 1 picks the factors.** The *Plan your trip* page asks "What matters to you?" and lists all six
+**Step 1 picks the factors.** The *Plan your trip* page asks "What matters to you?" and lists all {NUM_WORD}
 factors with a tick box each. Only ticked factors count; an unticked factor gets a weight of 0.
 
 **Step 2, the sliders, set the weights.** Each ticked factor gets a slider from {SLIDER_MIN}
@@ -92,12 +101,12 @@ if trip and saved and sum(saved.values()) > 0:
 # ------------------------------------------------------------------ score
 st.markdown("## 3. The fit score")
 st.markdown(
-    """
+    f"""
 1. **Which counties are ranked.** A county is ranked if it has a value for every factor with a weight
    above 0. A factor with weight 0 is left out, along with its blanks.
 2. **Percentile score per factor.** Among the ranked counties, each factor is turned into a score from
    0 to 100: the best county scores 100 and the worst 0, following the factor's direction (the lowest
-   rent is best; for the other five factors, the highest value is best). With *n* ranked counties, a
+   value is best for {LOWER_TEXT}; the highest is best for the others). With *n* ranked counties, a
    county whose rank from worst to best is *r* scores (*r* − 1) / (*n* − 1) × 100. Counties tied on a
    value share the average rank, which matters most for comfortable weather, a whole number of months.
 3. **Fit score.** The weighted average of the percentile scores:
@@ -117,28 +126,41 @@ st.code(f"{parts} = {top.fit_score:.1f}", language=None)
 st.markdown("## 4. Caveats")
 blank_fit = table[table.exercise_access_pct.isna() & ~table.USPS.isin(["PR", "CT"])]
 no_temp = table[table[MONTHS[0]].isna() & ~table.USPS.isin(["PR", "CT"])]
+no_safety = table[table.injury_deaths_per_100k.isna() & ~table.USPS.isin(["PR", "CT"])]
 st.markdown(
     f"""
 - **Rent covers {n_rent:,} of {n_all:,} counties.** Zillow publishes rent only where it has enough
   listings, so most small rural counties have none. When rent carries any weight, only those
-  counties can be ranked; with all six factors weighted, {n_full:,} counties are ranked. The
+  counties can be ranked; with all {NUM_WORD} factors weighted, {n_full:,} counties are ranked. The
   counties left out are mostly small: the website cannot recommend a place it has no rent for.
 - **Puerto Rico** (78 municipios) has no Census population estimate in this file, no Zillow rent,
-  no County Health Rankings values, and no NOAA temperatures, so it is ranked only when job outlook
-  is the only factor with weight.
+  no USDA income, no County Health Rankings values, and no NOAA temperatures, so it is ranked only
+  when job outlook and disaster risk are the only factors with weight.
 - **Connecticut** replaced its 8 counties with 9 planning regions in 2022. The Census Bureau and
-  County Health Rankings use the regions; Zillow, the USDA employment counts, and NOAA still use the
-  old counties, which do not match. Connecticut therefore has no rent, job outlook, or weather value
-  and is not ranked when any of those factors counts.
+  County Health Rankings use the regions; Zillow, the USDA employment counts, NOAA, and FEMA still use the old
+  counties, which do not match, and CHR gives no injury death rate for the regions. Connecticut
+  therefore has no rent, job outlook, weather, safety, or disaster value and is not ranked when any
+  of those factors counts.
 - **{len(blank_fit)} other counties**, none with more than {blank_fit.POPESTIMATE2024.max():,.0f}
   residents, have no fitness-access value in the County Health Rankings file, and Loving County, Texas
   (48 residents), has no education value.
+- **{len(no_safety)} other counties**, none with more than {no_safety.POPESTIMATE2024.max():,.0f}
+  residents, have no injury death rate (CHR leaves out counties with too few deaths to give a
+  reliable rate).
 - **Weather is missing for {" and ".join(no_temp.NAME + " (" + no_temp.USPS + ")")}**, which NOAA does not
   list separately.
 - **Comfortable weather uses monthly averages** of day and night temperatures. A month averaging 75°F
   can still have 95°F afternoons, and the measure ignores humidity, rain, and snow.
 - **Education** counts adults aged 25 to 44 with any education after high school, finished or not. It
   says nothing about the quality of local schools or colleges.
+- **Safety is not a crime rate.** Injury deaths include homicides, but most are drug overdoses,
+  traffic crashes, falls, and suicides. A county can have little crime and still score low because of
+  overdoses or dangerous roads.
+- **Disaster risk counts declarations, not damage.** One declaration can be a minor storm or a major
+  hurricane, and large counties are more likely to be named. Declarations also depend on whether a
+  state asked for federal help.
+- **Median income is not adjusted for prices.** A high income in a county with high rent buys less;
+  weighting both income and rent lets the two balance.
 - **Job outlook** in very small counties can swing widely (from −50% to +509%) because a few hundred
   workers make a large percentage. Percentile scores limit how much one extreme value can matter.
 - **Percentile scores are relative.** A score of 90 means better than about 90% of the ranked

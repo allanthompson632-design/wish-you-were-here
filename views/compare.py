@@ -6,7 +6,7 @@ import streamlit as st
 from lib.cards import factor_wins, postcard_html
 from lib.charts import compare_map, compare_scores_chart, compare_values_chart
 from lib.data import load_shapes, load_table
-from lib.factors import BY_KEY, KEYS
+from lib.factors import BY_KEY, DIRECTION_NOTE, KEYS
 from lib.weights import EQUAL_WEIGHTS
 from lib.scoring import rank_counties
 from lib.theme import NAVY, ORANGE, poster
@@ -53,8 +53,7 @@ for col, row, side, color in [(p1, a, "a", NAVY), (p2, b, "b", ORANGE)]:
     with col:
         st.markdown(postcard_html(row, weights, len(ranked), accent=color, wins=wins[side], tag=tag),
                     unsafe_allow_html=True)
-st.caption("✓ better marks the county with the better value on that factor (lower rent; higher for the "
-           "other five). Scores are percentiles among the ranked counties, 0 = worst and 100 = best.")
+st.caption(f"✓ better marks the county with the better value on that factor ({DIRECTION_NOTE}). Scores are percentiles among the ranked counties, 0 = worst and 100 = best.")
 
 st.plotly_chart(compare_map(ranked, load_shapes(), a, b, weights), width="stretch",
                 config={"scrollZoom": False, "displayModeBar": False})
@@ -67,6 +66,8 @@ cols = st.columns(3)
 for i, k in enumerate(KEYS):
     with cols[i % 3]:
         st.plotly_chart(compare_values_chart(a, b, k, table), width="stretch")
+counts = {k: int(table[BY_KEY[k]["column"]].notna().sum()) for k in KEYS}
+others = [n for k, n in counts.items() if k != "rent"]
 st.caption("Median US county: the median over every county with a value for that factor "
-           f"(rent: {table.rent_2026_09.notna().sum():,} counties; the others: 3,097 to 3,210). "
+           f"(rent: {counts['rent']:,} counties; the others: {min(others):,} to {max(others):,}). "
            "A dash means the county has no value for that factor.")
