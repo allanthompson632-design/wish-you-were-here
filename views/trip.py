@@ -146,38 +146,39 @@ picked = st.session_state.get("picked")
 if picked not in set(shown.fips):
     picked = shown.fips.iloc[0]
 
-m1, m2 = st.columns([3, 1.3])
-with m1:
-    event = st.plotly_chart(fit_map(shown, load_shapes(), picked), width="stretch",
-                            on_select="rerun", selection_mode="points", key="map",
-                            config={"scrollZoom": False, "displayModeBar": False})
-    st.caption("Click a county to send yourself its postcard.")
-    pts = (event or {}).get("selection", {}).get("points", []) if event else []
-    clicked = next((p.get("location") for p in pts if p.get("location") in set(shown.fips)), None)
-    if clicked and clicked != st.session_state.get("picked"):
-        st.session_state.picked = clicked
-        st.rerun()
+# The map, full width.
+event = st.plotly_chart(fit_map(shown, load_shapes(), picked, weights, len(ranked)), width="stretch",
+                        on_select="rerun", selection_mode="points", key="map",
+                        config={"scrollZoom": False, "displayModeBar": False})
+st.caption("★ your best fit · ● the rest of your top 10 · pale counties lack data for a factor you chose. "
+           "Hover a star or dot to see how it fits your dials; click any county to send yourself its postcard.")
+pts = (event or {}).get("selection", {}).get("points", []) if event else []
+ids = [p.get("location") or (p.get("customdata") or [None])[0] for p in pts]
+clicked = next((i for i in ids if i in set(shown.fips)), None)
+if clicked and clicked != st.session_state.get("picked"):
+    st.session_state.picked = clicked
+    st.rerun()
 
-with m2:
-    row = ranked[ranked.fips == picked].iloc[0]
-    lines = "".join(
-        f"<div><b>{BY_KEY[k]['label']}</b>: {fmt(k, row[BY_KEY[k]['column']])}"
-        + (f" · score {row[f'score_{k}']:.0f}/100" if weights[k] > 0 else "")
-        + "</div>"
-        for k in KEYS
-    )
-    st.markdown(
-        f'<div class="postcard"><div class="stamp">#{int(row["rank"])}<br><small>of {len(ranked):,}</small></div>'
-        f'<div style="font-size:0.8rem;letter-spacing:0.2em;">GREETINGS FROM</div>'
-        f'<h3>{row.place}</h3>'
-        f'<div style="font-size:2rem;font-family:Alfa Slab One;color:#C8553D;">{row.fit_score:.1f}'
-        f'<span style="font-size:0.9rem;color:#2B2D42;"> fit score / 100</span></div>'
-        f'<div style="margin:0.3rem 0 0.6rem 0;color:#6B6355;">'
-        f'{"" if row.POPESTIMATE2024 != row.POPESTIMATE2024 else f"{row.POPESTIMATE2024:,.0f} residents · "}'
-        f'{row["CBSA Title"] if isinstance(row["CBSA Title"], str) else "outside any metro area"}</div>'
-        f'{lines}</div>',
-        unsafe_allow_html=True,
-    )
+# The postcard for the picked county, under the map.
+row = ranked[ranked.fips == picked].iloc[0]
+lines = "".join(
+    f"<div><b>{BY_KEY[k]['label']}</b>: {fmt(k, row[BY_KEY[k]['column']])}"
+    + (f" · score {row[f'score_{k}']:.0f}/100" if weights[k] > 0 else "")
+    + "</div>"
+    for k in KEYS
+)
+st.markdown(
+    f'<div class="postcard" style="max-width:560px;"><div class="stamp">#{int(row["rank"])}<br><small>of {len(ranked):,}</small></div>'
+    f'<div style="font-size:0.75rem;letter-spacing:0.12em;white-space:nowrap;">GREETINGS FROM</div>'
+    f'<h3>{row.place}</h3>'
+    f'<div style="font-size:2rem;font-family:Alfa Slab One;color:#C8553D;">{row.fit_score:.1f}'
+    f'<span style="font-size:0.9rem;color:#2B2D42;"> fit score / 100</span></div>'
+    f'<div style="margin:0.3rem 0 0.6rem 0;color:#6B6355;">'
+    f'{"" if row.POPESTIMATE2024 != row.POPESTIMATE2024 else f"{row.POPESTIMATE2024:,.0f} residents · "}'
+    f'{row["CBSA Title"] if isinstance(row["CBSA Title"], str) else "outside any metro area"}</div>'
+    f'{lines}</div>',
+    unsafe_allow_html=True,
+)
 
 # ---------------------------------------------------------------- ranking table
 st.markdown("### Top 25 destinations")

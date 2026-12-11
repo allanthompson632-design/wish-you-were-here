@@ -59,7 +59,28 @@ def contributions_chart(top: pd.DataFrame, weights: dict) -> go.Figure:
     return fig
 
 
-def fit_map(ranked: pd.DataFrame, shapes: dict, selected: str | None) -> go.Figure:
+def fit_synopsis(row: pd.Series, weights: dict, n_ranked: int) -> str:
+    """Hover text for one county: its rank, fit score, and how it does on each weighted factor."""
+    used = sorted([k for k in KEYS if weights[k] > 0], key=lambda k: -weights[k])
+    top_share = row["rank"] / n_ranked * 100
+    lines = [
+        f"<b>{row.place}</b>",
+        f"#{int(row['rank'])} of {n_ranked:,} · fit score <b>{row.fit_score:.1f}</b> / 100"
+        f" (top {max(top_share, 0.1):.1f}%)",
+        "<i>Factor (your weight): value → score out of 100</i>",
+    ]
+    for k in used:
+        f = BY_KEY[k]
+        lines.append(f"{f['label']} ({weights[k]:.0f}%): {fmt(k, row[f['column']])} → {row[f'score_{k}']:.0f}")
+    if len(used) > 1:
+        best = max(used, key=lambda k: row[f"score_{k}"])
+        worst = min(used, key=lambda k: row[f"score_{k}"])
+        lines.append(f"Best match: {BY_KEY[best]['label']} · Weakest: {BY_KEY[worst]['label']}")
+    return "<br>".join(lines)
+
+
+def fit_map(ranked: pd.DataFrame, shapes: dict, selected: str | None, weights: dict,
+            n_ranked: int | None = None) -> go.Figure:
     all_ids = [f["id"] for f in shapes["features"]]
     fig = go.Figure()
     # Base layer: every county, so unranked ones show as blank paper.
@@ -82,20 +103,27 @@ def fit_map(ranked: pd.DataFrame, shapes: dict, selected: str | None) -> go.Figu
             colorscale=[[0, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]],
             marker_line=dict(color=NAVY, width=3), hoverinfo="skip",
         )
+    # Your top 10: a gold star for the best fit, black dots for ranks 2 to 10.
+    # Hovering a marker shows how that county fits your sliders.
+    n_ranked = n_ranked or len(ranked)
     top = ranked.head(10)
-    fig.add_scattergeo(
-        lat=top.INTPTLAT, lon=top.INTPTLONG, mode="markers+text",
-        text=[f"#{r}" for r in top["rank"]], textposition="top center",
-        textfont=dict(family=HEAD_FONT, color=NAVY, size=12),
-        marker=dict(size=11, color=NAVY, line=dict(color=PAPER, width=2), symbol="star"),
-        customdata=top[["place", "fit_score"]].values,
-        hovertemplate="<b>%{customdata[0]}</b><br>Fit score %{customdata[1]:.1f}<extra></extra>",
-        showlegend=False,
-    )
+    for rows, marker in [
+        (top.iloc[1:], dict(size=10, color="#111111", line=dict(color=PAPER, width=1.5), symbol="circle")),
+        (top.iloc[:1], dict(size=24, color="#F2C14E", line=dict(color=NAVY, width=2), symbol="star")),
+    ]:
+        if rows.empty:
+            continue
+        fig.add_scattergeo(
+            lat=rows.INTPTLAT, lon=rows.INTPTLONG, mode="markers", marker=marker,
+            text=[fit_synopsis(r, weights, n_ranked) for _, r in rows.iterrows()],
+            customdata=rows[["fips"]].values,
+            hovertemplate="%{text}<extra></extra>", hoverlabel=dict(align="left"),
+            showlegend=False,
+        )
     fig.update_geos(scope="usa", projection_type="albers usa", bgcolor="rgba(0,0,0,0)",
                     showlakes=False, showland=False, showframe=False)
     fig.update_layout(
-        title="Fit score by county (0–100); stars mark your top 10, blank counties lack data",
+        title="Fit score by county (0–100)",
         height=520, margin=dict(l=0, r=0, t=50, b=0), dragmode=False, clickmode="event+select",
     )
     return fig
