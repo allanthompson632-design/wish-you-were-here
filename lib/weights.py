@@ -35,7 +35,7 @@ CHOICE_BLURBS = {
     "fitness": "Share of residents living near a park, trail, or gym.",
     "education": "Share of adults aged 25 to 44 with some college.",
     "weather": "Months a year at a temperature you find comfortable.",
-    "safety": "Few deaths from injuries, crime, crashes, and overdoses.",
+    "safety": "Fewer deaths from injuries such as car crashes, overdoses, falls, and violence.",
     "disasters": "Few federal disaster declarations since 2015.",
 }
 
